@@ -17,11 +17,11 @@ You need Blood 0.0.22, Clang with wasm32 support and `wasm-ld`. On macOS, run `b
 ```sh
 blood check
 cd examples/cart-checkout-validation
-BLOOD_CPU=-mno-simd128 blood build cart_validation.cart_validations_generate_run \
+blood build cart_validation.cart_validations_generate_run \
   --target wasm32-unknown-unknown --emit cdylib -o dist/function.wasm
 ```
 
-`BLOOD_CPU=-mno-simd128` turns SIMD off. Shopify CLI optimizes the module with `wasm-opt`, which refuses SIMD instructions.
+In `shopify.extension.toml`, set `wasm_opt = false` under `[extensions.build]`. Shopify CLI's `wasm-opt` step refuses the SIMD instructions that Blood emits by default. Whether Shopify's servers accept SIMD is untested. To build without it, put `env BLOOD_CPU=-mno-simd128` before the command.
 
 ## Generated code
 
