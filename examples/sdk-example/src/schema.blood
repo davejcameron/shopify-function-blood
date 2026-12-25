@@ -9,13 +9,12 @@ pub struct FunctionTargetAResult {
 }
 
 pub fn FunctionTargetAResult.write(v: FunctionTargetAResult) needs { sf.Host } {
-    sf.begin_object(1u32)
-    sf.write_str("status")
-    match v.status {
-        .Some(some0) => {
-            sf.write_i32(some0)
-        }
-        .None => sf.write_null()
+    let count = 0u32
+    if v.status.is_some() { count += 1 }
+    sf.begin_object(count)
+    if v.status is .Some(some0) {
+        sf.write_str("status")
+        sf.write_i32(some0)
     }
     sf.end_object()
 }
@@ -26,13 +25,12 @@ pub struct FunctionTargetBResult {
 }
 
 pub fn FunctionTargetBResult.write(v: FunctionTargetBResult) needs { sf.Host } {
-    sf.begin_object(2u32)
-    sf.write_str("name")
-    match v.name {
-        .Some(some0) => {
-            sf.write_str(some0)
-        }
-        .None => sf.write_null()
+    let count = 1u32
+    if v.name.is_some() { count += 1 }
+    sf.begin_object(count)
+    if v.name is .Some(some0) {
+        sf.write_str("name")
+        sf.write_str(some0)
     }
     sf.write_str("operations")
     sf.begin_array(v.operations.len())
@@ -148,8 +146,10 @@ pub fn TargetBInput.target_a_result(input: TargetBInput) -> Option<i32> needs { 
 pub fn TargetBInput.optional_array(input: TargetBInput) -> Option<Vec<str>> needs { sf.Host } {
     let v0 = input.value.get("optionalArray")
     if v0.is_null() { return .None }
-    let out0: Vec<str> = []
-    for v1 in v0.items() {
+    let len0 = v0.len()
+    let out0: Vec<str> = std.Vec.with_capacity(len0.to_u64())
+    for i0 in 0u32..len0 {
+        let v1 = v0.at(i0)
         out0.push(v1.to_str())
     }
     .Some(out0)
@@ -158,10 +158,14 @@ pub fn TargetBInput.optional_array(input: TargetBInput) -> Option<Vec<str>> need
 pub fn TargetBInput.optional_array_of_arrays(input: TargetBInput) -> Option<Vec<Vec<str>>> needs { sf.Host } {
     let v0 = input.value.get("optionalArrayOfArrays")
     if v0.is_null() { return .None }
-    let out0: Vec<Vec<str>> = []
-    for v1 in v0.items() {
-        let out1: Vec<str> = []
-        for v2 in v1.items() {
+    let len0 = v0.len()
+    let out0: Vec<Vec<str>> = std.Vec.with_capacity(len0.to_u64())
+    for i0 in 0u32..len0 {
+        let v1 = v0.at(i0)
+        let len1 = v1.len()
+        let out1: Vec<str> = std.Vec.with_capacity(len1.to_u64())
+        for i1 in 0u32..len1 {
+            let v2 = v1.at(i1)
             out1.push(v2.to_str())
         }
         out0.push(out1)
@@ -172,14 +176,18 @@ pub fn TargetBInput.optional_array_of_arrays(input: TargetBInput) -> Option<Vec<
 pub fn TargetBInput.optional_array_of_optional_arrays(input: TargetBInput) -> Option<Vec<Option<Vec<str>>>> needs { sf.Host } {
     let v0 = input.value.get("optionalArrayOfOptionalArrays")
     if v0.is_null() { return .None }
-    let out0: Vec<Option<Vec<str>>> = []
-    for v1 in v0.items() {
+    let len0 = v0.len()
+    let out0: Vec<Option<Vec<str>>> = std.Vec.with_capacity(len0.to_u64())
+    for i0 in 0u32..len0 {
+        let v1 = v0.at(i0)
         if v1.is_null() {
             out0.push(.None)
             continue
         }
-        let out1: Vec<str> = []
-        for v2 in v1.items() {
+        let len1 = v1.len()
+        let out1: Vec<str> = std.Vec.with_capacity(len1.to_u64())
+        for i1 in 0u32..len1 {
+            let v2 = v1.at(i1)
             out1.push(v2.to_str())
         }
         out0.push(.Some(out1))

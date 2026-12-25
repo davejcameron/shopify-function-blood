@@ -55,21 +55,36 @@ pub fn Value.get(v: Value, name: str) -> Value needs { sf.Host } {
     Value { bits: sf.Host.prop(v.bits, name) }
 }
 
+/// The length of an array, or 0 when `v` isn't one.
+pub fn Value.len(v: Value) -> u32 needs { sf.Host } {
+    if v.kind() == Kind.Array { sf.Host.val_len(v.bits) } else { 0u32 }
+}
+
+/// The element of an array at `index`, which must be below its [[Value.len]].
+pub fn Value.at(v: Value, index: u32) -> Value needs { sf.Host } { Value { bits: sf.Host.at(v.bits, index) } }
+
 /// The elements of an array, or none when `v` isn't one.
 pub fn Value.items(v: Value) -> Vec<Value> needs { sf.Host } {
-    if v.kind() != Kind.Array { return [] }
-    let n = sf.Host.val_len(v.bits)
+    let n = v.len()
     let out: Vec<Value> = std.Vec.with_capacity(n.to_u64())
-    for i in 0u32..n { out.push(Value { bits: sf.Host.at(v.bits, i) }) }
+    for i in 0u32..n { out.push(v.at(i)) }
     out
 }
 
 /// The text of a string. Traps when `v` isn't a string.
 pub fn Value.to_str(v: Value) -> str needs { sf.Host } {
     assert v.kind() == Kind.Str
-    let out = std.Vec.zeroed_u8(sf.Host.val_len(v.bits).to_u64())
-    sf.Host.read_str((v.bits & 0xffff_ffff).to_u32(), mut out)
-    std.bytes.to_str(out) ?? ""
+    let len = sf.Host.val_len(v.bits).to_u64()
+    let address = (v.bits & 0xffff_ffff).to_u32()
+    // Most strings are short: read those on the stack instead of allocating a buffer first.
+    if len <= 64 {
+        let short: [u8; 64] = [0; 64]
+        sf.Host.read_str(address, mut short[0..len])
+        return std.bytes.to_str(short[0..len]) ?? ""
+    }
+    let long = std.Vec.zeroed_u8(len)
+    sf.Host.read_str(address, mut long)
+    std.bytes.to_str(long) ?? ""
 }
 
 /// The number in `v`. Traps when `v` isn't a number.

@@ -8,13 +8,12 @@ pub struct CartValidationsGenerateFetchResult {
 }
 
 pub fn CartValidationsGenerateFetchResult.write(v: CartValidationsGenerateFetchResult) needs { sf.Host } {
-    sf.begin_object(1u32)
-    sf.write_str("request")
-    match v.request {
-        .Some(some0) => {
-            some0.write()
-        }
-        .None => sf.write_null()
+    let count = 0u32
+    if v.request.is_some() { count += 1 }
+    sf.begin_object(count)
+    if v.request is .Some(some0) {
+        sf.write_str("request")
+        some0.write()
     }
     sf.end_object()
 }
@@ -53,13 +52,12 @@ pub struct FunctionFetchResult {
 }
 
 pub fn FunctionFetchResult.write(v: FunctionFetchResult) needs { sf.Host } {
-    sf.begin_object(1u32)
-    sf.write_str("request")
-    match v.request {
-        .Some(some0) => {
-            some0.write()
-        }
-        .None => sf.write_null()
+    let count = 0u32
+    if v.request.is_some() { count += 1 }
+    sf.begin_object(count)
+    if v.request is .Some(some0) {
+        sf.write_str("request")
+        some0.write()
     }
     sf.end_object()
 }
@@ -104,13 +102,13 @@ pub struct HttpRequest {
 }
 
 pub fn HttpRequest.write(v: HttpRequest) needs { sf.Host } {
-    sf.begin_object(6u32)
-    sf.write_str("body")
-    match v.body {
-        .Some(some0) => {
-            sf.write_str(some0)
-        }
-        .None => sf.write_null()
+    let count = 4u32
+    if v.body.is_some() { count += 1 }
+    if v.json_body.is_some() { count += 1 }
+    sf.begin_object(count)
+    if v.body is .Some(some0) {
+        sf.write_str("body")
+        sf.write_str(some0)
     }
     sf.write_str("headers")
     sf.begin_array(v.headers.len())
@@ -118,12 +116,9 @@ pub fn HttpRequest.write(v: HttpRequest) needs { sf.Host } {
         item0.write()
     }
     sf.end_array()
-    sf.write_str("jsonBody")
-    match v.json_body {
-        .Some(some0) => {
-            sf.write_str(some0)
-        }
-        .None => sf.write_null()
+    if v.json_body is .Some(some0) {
+        sf.write_str("jsonBody")
+        sf.write_str(some0)
     }
     sf.write_str("method")
     sf.write_str(v.method.to_str())
@@ -604,8 +599,10 @@ pub fn CartValidationsGenerateRunInputCartLinesItem.quantity(input: CartValidati
 
 pub fn CartValidationsGenerateRunInputCart.lines(input: CartValidationsGenerateRunInputCart) -> Vec<CartValidationsGenerateRunInputCartLinesItem> needs { sf.Host } {
     let v0 = input.value.get("lines")
-    let out0: Vec<CartValidationsGenerateRunInputCartLinesItem> = []
-    for v1 in v0.items() {
+    let len0 = v0.len()
+    let out0: Vec<CartValidationsGenerateRunInputCartLinesItem> = std.Vec.with_capacity(len0.to_u64())
+    for i0 in 0u32..len0 {
+        let v1 = v0.at(i0)
         out0.push(CartValidationsGenerateRunInputCartLinesItem { value: v1 })
     }
     out0
