@@ -8,6 +8,7 @@ An SDK for writing [Shopify Functions](https://shopify.dev/docs/api/functions/la
 | `imports.c` | Gives the host calls the Wasm module name Shopify expects, which Blood 0.0.22 can't do itself |
 | `shopify_function.h` | Shopify's ABI header |
 | `examples/sdk-example` | The two targets that Shopify's `sdk_example_test` calls |
+| `examples/tiered-discount` | Shopify's tiered discount, with Rust and JavaScript versions and instruction counts |
 | `examples/cart-checkout-validation` | The same rule as Shopify's Rust template |
 
 ## Build

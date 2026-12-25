@@ -1,0 +1,1 @@
+{"cart": {"lines": [{"id": "gid://shopify/CartLine/1", "cost": {"subtotalAmount": {"amount": "50.00"}}}, {"id": "gid://shopify/CartLine/2", "cost": {"subtotalAmount": {"amount": "150.00"}}}, {"id": "gid://shopify/CartLine/3", "cost": {"subtotalAmount": {"amount": "250.00"}}}, {"id": "gid://shopify/CartLine/4", "cost": {"subtotalAmount": {"amount": "350.00"}}}]}}

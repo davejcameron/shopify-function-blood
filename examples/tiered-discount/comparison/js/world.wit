@@ -1,0 +1,5 @@
+package function:impl;
+
+world shopify-function {
+  export %cart-lines-discounts-generate-run: func();
+}

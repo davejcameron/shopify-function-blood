@@ -1,0 +1,54 @@
+/// Shopify's "tiered discount based on line subtotals": a fixed amount off each line, by its subtotal.
+namespace tiered_discount
+
+@derive(Copy)
+struct Tier { threshold: f64, discount: i32 }
+
+const TIERS: [Tier; 3] = [
+    Tier { threshold: 300.0, discount: 60 },
+    Tier { threshold: 200.0, discount: 40 },
+    Tier { threshold: 100.0, discount: 10 },
+]
+
+@export("cart_lines_discounts_generate_run")
+pub fn cart_lines_discounts_generate_run() needs { sf.Host } {
+    let input = CartLinesDiscountsGenerateRunInput.load()
+    let operations: Vec<CartOperation> = []
+
+    for line in input.cart().lines() {
+        let subtotal = decimal(line.cost().subtotal_amount().amount())
+        if best_tier(subtotal) is .Some(tier) {
+            operations.push(discount(line.id(), tier))
+        }
+    }
+
+    CartLinesDiscountsGenerateRunResult { operations }.write()
+}
+
+/// The highest tier the subtotal reaches.
+priv fn best_tier(subtotal: f64) -> Option<Tier> {
+    for tier in TIERS {
+        if subtotal >= tier.threshold { return .Some(tier) }
+    }
+    .None
+}
+
+/// A fixed amount off one cart line.
+priv fn discount(move line_id: str, tier: Tier) -> CartOperation {
+    .ProductDiscountsAdd { value: ProductDiscountsAddOperation {
+        candidates: [ProductDiscountCandidate {
+            targets: [.CartLine { value: CartLineTarget { id: line_id } }]
+            value: .FixedAmount { value: ProductDiscountCandidateFixedAmount {
+                amount: "${tier.discount.to_f64()}"
+                applies_to_each_item: .Some(false)
+            } }
+            message: .Some("${tier.discount}$$ off")
+        }]
+        selection_strategy: .ALL
+    } }
+}
+
+/// A GraphQL `Decimal`. Traps when `s` isn't a number.
+priv fn decimal(s: str) -> f64 {
+    std.num.parse_f64(s) catch { Malformed { .. } => { assert false; 0.0 } }
+}
