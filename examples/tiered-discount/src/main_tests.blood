@@ -1,0 +1,60 @@
+namespace tiered_discount.tests
+
+/// A cart with one line for each subtotal.
+fn cart(subtotals: [str]) -> tiered_discount.CartLinesDiscountsGenerateRunInput needs { sf.Host, sf.FakeControl } {
+    let lines: Vec<str> = []
+    for i in 0u64..subtotals.len() {
+        lines.push("{\"id\":\"line/${i}\",\"cost\":{\"subtotalAmount\":{\"amount\":\"${subtotals[i]}\"}}}")
+    }
+    let all = std.text.join(lines, ",")
+    tiered_discount.CartLinesDiscountsGenerateRunInput.parse("{\"cart\":{\"lines\":[${all}]}}")
+}
+
+/// The amount that `operation` takes off, and the line it applies to.
+fn line_discount(operation: tiered_discount.CartOperation) -> (str, f64) {
+    assert operation is .ProductDiscountsAdd { .. }
+    if operation is .ProductDiscountsAdd { value: added } {
+        let candidate = added.candidates[0]
+        if candidate.targets[0] is .CartLine { value: line } {
+            if candidate.value is .FixedAmount { value: fixed } {
+                return (line.id.clone(), std.num.parse_f64(fixed.amount) ?? 0.0)
+            }
+        }
+    }
+    ("", 0.0)
+}
+
+test "each line gets the highest tier it reaches" {
+    provide { sf.Host.Fake } {
+        let result = tiered_discount.cart_lines_discounts_generate_run(cart(["99.99", "100.00", "299.99", "300.00"]))
+        let off: Vec<f64> = []
+        for operation in result.operations { off.push(line_discount(operation).1) }
+        assert off == [10.0, 40.0, 60.0]
+    }
+}
+
+test "the output is what Shopify expects" {
+    provide { sf.Host.Fake } {
+        tiered_discount.cart_lines_discounts_generate_run(cart(["100.00"])).write()
+        assert sf.Host.Fake.output()
+            == "{\"operations\":[{\"productDiscountsAdd\":{\"candidates\":[{\"message\":\"10$$ off\",\"targets\":[{\"cartLine\":{\"id\":\"line/0\"}}],\"value\":{\"fixedAmount\":{\"amount\":\"10.0\",\"appliesToEachItem\":false}}}],\"selectionStrategy\":\"ALL\"}}]}"
+    }
+}
+
+test "no line is discounted below zero, in any cart" {
+    verify.property(seed: 1, trials: 1000) { mut t =>
+        provide { sf.Host.Fake } {
+            let input = tiered_discount.CartLinesDiscountsGenerateRunInput.random(mut t)
+            let left: Map<str, f64> = Map.new<str, f64>()
+            for line in input.cart().lines() {
+                left.insert(line.id(), std.num.parse_f64(line.cost().subtotal_amount().amount()) ?? 0.0)
+            }
+            let fair = true
+            for operation in tiered_discount.cart_lines_discounts_generate_run(input).operations {
+                let (id, off) = line_discount(operation)
+                if off > (left.get(id) ?? 0.0) { fair = false }
+            }
+            fair
+        }
+    }
+}

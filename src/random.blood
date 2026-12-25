@@ -1,0 +1,68 @@
+/// Random JSON for the inputs that generated code draws in tests. Zero draws give the plainest value,
+/// so a failing test shrinks towards it.
+namespace sf.random
+
+pub fn is_null(mut t: std.Tape) -> bool { t.pick(4) == 0 }
+
+pub fn list_len(mut t: std.Tape) -> u64 { t.pick(6) }
+
+/// The next unused global id, so no two objects share one.
+pub fn id(mut ids: u64) -> str {
+    ids += 1
+    "\"gid://shopify/Example/${ids}\""
+}
+
+pub fn int(mut t: std.Tape) -> str { "${t.pick(101)}" }
+
+pub fn quantity(mut t: std.Tape) -> str { "${t.pick(20) + 1}" }
+
+pub fn float(mut t: std.Tape) -> str { hundredths(t.pick(10_001)) }
+
+pub fn boolean(mut t: std.Tape) -> str { if t.pick(2) == 1 { "true" } else { "false" } }
+
+/// An amount from 0.00 to 1000.00. Half are whole, where prices and thresholds tend to meet.
+pub fn decimal(mut t: std.Tape) -> str {
+    let cents = if t.pick(2) == 0 { t.pick(1001) * 100 } else { t.pick(100_001) }
+    "\"${hundredths(cents)}\""
+}
+
+pub fn string(mut t: std.Tape) -> str { one_of(mut t, ["", "a", "Red shirt", "10", "日本 👕", "a \\\"quote\\\""]) }
+
+pub fn date(mut t: std.Tape) -> str { "\"${day(mut t)}\"" }
+
+pub fn date_time(mut t: std.Tape) -> str { "\"${day(mut t)}T${time(mut t)}Z\"" }
+
+pub fn date_time_without_timezone(mut t: std.Tape) -> str { "\"${day(mut t)}T${time(mut t)}\"" }
+
+pub fn time_without_timezone(mut t: std.Tape) -> str { "\"${time(mut t)}\"" }
+
+/// Any shape at all: merchants and apps can store what they like in a JSON metafield.
+pub fn json(mut t: std.Tape) -> str {
+    let shapes = ["{}", "[]", "0", "\"text\"", "true", "{\"a\":[1,null]}"]
+    shapes[t.pick(shapes.len())].clone()
+}
+
+/// One of `values`, as a JSON string. The values must not need escaping.
+pub fn one_of(mut t: std.Tape, values: [str]) -> str { "\"${values[t.pick(values.len())]}\"" }
+
+/// The JSON object `json` with a `__typename` in front.
+pub fn with_typename(name: str, json: str) -> str {
+    let rest = json[1..json.len()]
+    if rest == "}" { "{\"__typename\":\"${name}\"}" } else { "{\"__typename\":\"${name}\",${rest}" }
+}
+
+priv fn hundredths(n: u64) -> str { "${n / 100}.${two_digits(n % 100)}" }
+
+priv fn two_digits(n: u64) -> str { if n < 10 { "0${n}" } else { "${n}" } }
+
+priv fn day(mut t: std.Tape) -> str {
+    let year = 2025 + t.pick(3)
+    let month = two_digits(t.pick(12) + 1)
+    "${year}-${month}-${two_digits(t.pick(28) + 1)}"
+}
+
+priv fn time(mut t: std.Tape) -> str {
+    let hour = two_digits(t.pick(24))
+    let minute = two_digits(t.pick(60))
+    "${hour}:${minute}:${two_digits(t.pick(60))}"
+}

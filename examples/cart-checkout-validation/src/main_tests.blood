@@ -1,0 +1,19 @@
+namespace cart_validation.tests
+
+/// The function's output for `json`, as JSON.
+fn output(json: str) -> str {
+    provide { sf.Host.Fake } {
+        cart_validation.cart_validations_generate_run(cart_validation.CartValidationsGenerateRunInput.parse(json)).write()
+        sf.Host.Fake.output()
+    }
+}
+
+test "one of each is fine" {
+    assert output("{\"cart\":{\"lines\":[{\"quantity\":1},{\"quantity\":1}]}}")
+        == "{\"operations\":[{\"validationAdd\":{\"errors\":[]}}]}"
+}
+
+test "two of an item is refused once" {
+    assert output("{\"cart\":{\"lines\":[{\"quantity\":2},{\"quantity\":3}]}}")
+        == "{\"operations\":[{\"validationAdd\":{\"errors\":[{\"message\":\"Not possible to order more than one of each\",\"target\":\"$$.cart\"}]}}]}"
+}

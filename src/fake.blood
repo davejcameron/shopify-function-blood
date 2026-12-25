@@ -1,0 +1,151 @@
+/// The host that tests run a function against, in place of Shopify's.
+namespace sf
+
+/// Sets up and inspects a [[Host.Fake]]. Call it through [[Host.Fake.set_input]] and the others there.
+pub service FakeControl {
+    fn set_input(json: str);
+    fn output() -> str;
+    fn logs() -> Vec<str>;
+}
+
+/// An open object or array, and how many of the `len` names and values it was promised are in.
+@derive(Copy)
+priv struct Frame { is_object: bool, len: u64, written: u64 }
+
+priv struct FakeState { nodes: Vec<std.json.Value>, frames: Vec<Frame>, out: str, logs: Vec<str> }
+
+/// A NaN-boxed value: `tag` numbers match [[Kind]]'s, from Null at 0 to Array at 5.
+priv fn boxed(tag: u64, payload: u64) -> u64 { NAN_BITS | (tag << 46) | payload }
+
+priv const ERROR_TAG: u64 = 15
+
+/// Boxes `v`. Text, objects and arrays are kept in `nodes`, and their index is the address.
+priv fn FakeState.keep(mut st: FakeState, v: std.json.Value) -> u64 {
+    if v.is_null() { return boxed(0, 0) }
+    if v.as_bool() is .Some(b) { return boxed(1, if b { 1u64 } else { 0u64 }) }
+    if v.as_f64() is .Some(n) { return n.to_bits() }
+    let tag = if v.is_str() { 3u64 } else if v.is_object() { 4u64 } else { 5u64 }
+    st.nodes.push(v.clone())
+    boxed(tag, st.nodes.len() - 1)
+}
+
+/// The kept value that `bits` points to.
+priv fn FakeState.node(st: FakeState, bits: u64) -> std.json.Value { st.nodes[bits & 0xffff_ffff].clone() }
+
+/// Appends one name or value. Like Shopify's host, refuses one more than the container was opened for.
+priv fn FakeState.put(mut st: FakeState, text: str) -> i32 {
+    let n = st.frames.len()
+    if n > 0 {
+        let f = st.frames[n - 1]
+        if f.written == f.len { return 1 }
+        if f.is_object && f.written % 2 == 1 { st.out.push(":") } else if f.written > 0 { st.out.push(",") }
+        st.frames[n - 1] = Frame { is_object: f.is_object, len: f.len, written: f.written + 1 }
+    }
+    st.out.push(text)
+    0
+}
+
+priv fn FakeState.open(mut st: FakeState, is_object: bool, len: u64) -> i32 {
+    let status = st.put(if is_object { "{" } else { "[" })
+    st.frames.push(Frame { is_object, len, written: 0 })
+    status
+}
+
+priv fn FakeState.close(mut st: FakeState, is_object: bool) -> i32 {
+    let f = st.frames.pop() ?? Frame { is_object: !is_object, len: 0, written: 0 }
+    st.out.push(if is_object { "}" } else { "]" })
+    if f.is_object == is_object && f.written == f.len { 0 } else { 1 }
+}
+
+/// Reads its input from JSON and keeps the output as JSON, so a test can run a whole function
+/// without Wasm. Each `provide` starts empty.
+pub layer Host.Fake: Host, FakeControl {
+    let state: std.sync.Shared<std.sync.Mutex<FakeState>> =
+        std.sync.Shared.new_mutex<FakeState>(FakeState { nodes: [], frames: [], out: "", logs: [] })
+    fn set_input(json: str) {
+        let input = std.json.Value.parse(json) catch { _ => { assert false; std.json.Value.Null } }
+        std.sync.Shared.with_mutex<FakeState, ()>(state, |mut st: FakeState| {
+            st = FakeState { nodes: [input], frames: [], out: "", logs: [] }
+        })
+    }
+    fn output() -> str {
+        std.sync.Shared.with_mutex<FakeState, str>(state, |mut st: FakeState| -> str { st.out.clone() })
+    }
+    fn logs() -> Vec<str> {
+        std.sync.Shared.with_mutex<FakeState, Vec<str>>(state, |mut st: FakeState| -> Vec<str> { st.logs.clone() })
+    }
+    fn input_get() -> u64 {
+        std.sync.Shared.with_mutex<FakeState, u64>(state, |mut st: FakeState| -> u64 { let input = st.node(0); st.keep(input) })
+    }
+    fn val_len(v: u64) -> u32 {
+        std.sync.Shared.with_mutex<FakeState, u32>(state, |mut st: FakeState| -> u32 { (if st.node(v).as_str() is .Some(s) { s.len() } else { st.node(v).len() }).to_u32() })
+    }
+    fn read_str(src: u32, mut out: [u8]) {
+        let text = std.sync.Shared.with_mutex<FakeState, str>(state, |mut st: FakeState| -> str { st.node(src.to_u64()).as_str() ?? "" })
+        for i in 0u64..out.len() { out[i] = text.byte(i) }
+    }
+    fn prop(v: u64, name: [u8]) -> u64 {
+        let key = std.bytes.to_str(name) ?? ""
+        if (Value { bits: v }).kind() != Kind.Object { return boxed(ERROR_TAG, 0) }
+        std.sync.Shared.with_mutex<FakeState, u64>(state, |mut st: FakeState| -> u64 {
+            let found = st.node(v).get(key) ?? std.json.Value.Null
+            st.keep(found)
+        })
+    }
+    fn at(v: u64, index: u32) -> u64 {
+        if (Value { bits: v }).kind() != Kind.Array { return boxed(ERROR_TAG, 0) }
+        std.sync.Shared.with_mutex<FakeState, u64>(state, |mut st: FakeState| -> u64 {
+            let found = st.node(v).at(index.to_u64()) catch { NotFound { .. } => { return boxed(ERROR_TAG, 0) } }
+            st.keep(found)
+        })
+    }
+    fn key_at(v: u64, index: u32) -> u64 {
+        std.sync.Shared.with_mutex<FakeState, u64>(state, |mut st: FakeState| -> u64 {
+            match st.node(v) {
+                .Object { keys, .. } => { if index.to_u64() < keys.len() { st.keep(.Str { value: keys[index.to_u64()].clone() }) } else { boxed(ERROR_TAG, 0) } }
+                _ => boxed(ERROR_TAG, 0)
+            }
+        })
+    }
+    fn put_bool(b: u32) -> i32 {
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.put(if b == 1 { "true" } else { "false" }) })
+    }
+    fn put_null() -> i32 {
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.put("null") })
+    }
+    fn put_i32(n: i32) -> i32 {
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.put("$n") })
+    }
+    fn put_f64(n: f64) -> i32 {
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.put("$n") })
+    }
+    fn put_str(s: [u8]) -> i32 {
+        let text = std.json.encode(std.bytes.to_str(s) ?? "")
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.put(text) })
+    }
+    fn begin_object(len: u32) -> i32 {
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.open(true, len.to_u64() * 2) })
+    }
+    fn end_object() -> i32 {
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.close(true) })
+    }
+    fn begin_array(len: u32) -> i32 {
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.open(false, len.to_u64()) })
+    }
+    fn end_array() -> i32 {
+        std.sync.Shared.with_mutex<FakeState, i32>(state, |mut st: FakeState| -> i32 { st.close(false) })
+    }
+    fn log_str(s: [u8]) {
+        let line = std.bytes.to_str(s) ?? ""
+        std.sync.Shared.with_mutex<FakeState, ()>(state, |mut st: FakeState| { st.logs.push(line) })
+    }
+}
+
+/// Makes `json` the function's input, and forgets any output and logs so far.
+pub fn Host.Fake.set_input(json: str) needs { sf.FakeControl } { sf.FakeControl.set_input(json) }
+
+/// The JSON written so far.
+pub fn Host.Fake.output() -> str needs { sf.FakeControl } { sf.FakeControl.output() }
+
+/// The lines logged so far.
+pub fn Host.Fake.logs() -> Vec<str> needs { sf.FakeControl } { sf.FakeControl.logs() }

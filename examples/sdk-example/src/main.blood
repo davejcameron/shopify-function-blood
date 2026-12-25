@@ -1,23 +1,18 @@
 /// The two targets that Shopify's `sdk_example_test` calls.
 namespace sdk_example
 
-@export("target_a")
-pub fn target_a() needs { sf.Host } {
+pub fn target_a(_input: TargetAInput) -> FunctionTargetAResult needs { sf.Host } {
     sf.log("In target_a")
-    let result = sdk_example.schema.FunctionTargetAResult { status: .Some(200) }
-    result.write()
+    FunctionTargetAResult { status: .Some(200) }
 }
 
-@export("target_b")
-pub fn target_b() needs { sf.Host } {
+pub fn target_b(input: TargetBInput) -> FunctionTargetBResult needs { sf.Host } {
     sf.log("In target_b")
-    let input = sdk_example.schema.TargetBInput.load()
-    let result = sdk_example.schema.FunctionTargetBResult {
+    FunctionTargetBResult {
         name: .Some("new name: \"${input.id()}\"")
         operations: [
-            .DoThis { value: sdk_example.schema.This { this_field: "this field" } }
-            .DoThat { value: sdk_example.schema.That { that_field: 42 } }
+            .DoThis { value: This { this_field: "this field" } }
+            .DoThat { value: That { that_field: 42 } }
         ]
     }
-    result.write()
 }

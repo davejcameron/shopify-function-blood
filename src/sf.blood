@@ -3,7 +3,7 @@
 namespace sf
 
 /// The `shopify_function_v2` host calls. A `[u8]` crosses as `(ptr, len)`.
-pub extern service Host {
+pub extern service Abi {
     fn input_get() -> u64 = "sf_input_get"
     fn val_len(v: u64) -> u32 = "sf_input_get_val_len"
     fn read_str(src: u32, mut out: [u8]) = "sf_input_read_utf8_str"
@@ -20,6 +20,45 @@ pub extern service Host {
     fn begin_array(len: u32) -> i32 = "sf_output_new_array"
     fn end_array() -> i32 = "sf_output_finish_array"
     fn log_str(s: [u8]) = "sf_log_new_utf8_str"
+}
+
+/// What a function reads from and writes to. [[Host.Live]] is Shopify; [[Host.Fake]] is for tests.
+pub service Host {
+    fn input_get() -> u64;
+    fn val_len(v: u64) -> u32;
+    fn read_str(src: u32, mut out: [u8]);
+    fn prop(v: u64, name: [u8]) -> u64;
+    fn at(v: u64, index: u32) -> u64;
+    fn key_at(v: u64, index: u32) -> u64;
+    fn put_bool(b: u32) -> i32;
+    fn put_null() -> i32;
+    fn put_i32(n: i32) -> i32;
+    fn put_f64(n: f64) -> i32;
+    fn put_str(s: [u8]) -> i32;
+    fn begin_object(len: u32) -> i32;
+    fn end_object() -> i32;
+    fn begin_array(len: u32) -> i32;
+    fn end_array() -> i32;
+    fn log_str(s: [u8]);
+}
+
+pub layer Host.Live: Host needs { sf.Abi } {
+    fn input_get() -> u64 { sf.Abi.input_get() }
+    fn val_len(v: u64) -> u32 { sf.Abi.val_len(v) }
+    fn read_str(src: u32, mut out: [u8]) { sf.Abi.read_str(src, mut out) }
+    fn prop(v: u64, name: [u8]) -> u64 { sf.Abi.prop(v, name) }
+    fn at(v: u64, index: u32) -> u64 { sf.Abi.at(v, index) }
+    fn key_at(v: u64, index: u32) -> u64 { sf.Abi.key_at(v, index) }
+    fn put_bool(b: u32) -> i32 { sf.Abi.put_bool(b) }
+    fn put_null() -> i32 { sf.Abi.put_null() }
+    fn put_i32(n: i32) -> i32 { sf.Abi.put_i32(n) }
+    fn put_f64(n: f64) -> i32 { sf.Abi.put_f64(n) }
+    fn put_str(s: [u8]) -> i32 { sf.Abi.put_str(s) }
+    fn begin_object(len: u32) -> i32 { sf.Abi.begin_object(len) }
+    fn end_object() -> i32 { sf.Abi.end_object() }
+    fn begin_array(len: u32) -> i32 { sf.Abi.begin_array(len) }
+    fn end_array() -> i32 { sf.Abi.end_array() }
+    fn log_str(s: [u8]) { sf.Abi.log_str(s) }
 }
 
 /// What a [[Value]] holds.

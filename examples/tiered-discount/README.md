@@ -9,7 +9,7 @@ Wasm instructions, counted by Shopify's `function-runner`. Fewer is better, and 
 | JavaScript | 503,011 | 18,038,794 | 164% |
 | Rust (`opt-level = "z"`, Shopify's template) | 60,029 | 2,761,234 | 25% |
 | Rust (`opt-level = 3`) | 56,366 | 2,591,366 | 24% |
-| Blood | 54,273 | 2,450,170 | 22% |
+| Blood | 54,222 | 2,447,620 | 22% |
 
 These are local runs from December 2026, and Blood hasn't run in a store. The result is for this function: Rust is still ahead on some others, such as a "buy X get Y" discount.
 
@@ -18,7 +18,7 @@ These are local runs from December 2026, and Blood hasn't run in a store. The re
 From this folder:
 
 ```sh
-blood build tiered_discount.cart_lines_discounts_generate_run \
+blood build tiered_discount.cart_lines_discounts_generate_run_export \
   --target wasm32-unknown-unknown --emit cdylib -o dist/function.wasm
 shopify_function_trampoline -i dist/function.wasm -o dist/function.trampolined.wasm
 function-runner -f dist/function.trampolined.wasm \

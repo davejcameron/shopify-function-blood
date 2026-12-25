@@ -1184,6 +1184,14 @@ pub fn WeightUnit.to_str(v: WeightUnit) -> str {
     }
 }
 
+// === Exports ===
+
+/// Runs [[tiered_discount.cart_lines_discounts_generate_run]] on Shopify's input.
+@export("cart_lines_discounts_generate_run")
+pub fn cart_lines_discounts_generate_run_export() needs { sf.Abi } {
+    provide { sf.Host.Live } { tiered_discount.cart_lines_discounts_generate_run(CartLinesDiscountsGenerateRunInput.load()).write() }
+}
+
 // === Input types (per-query, lazy accessors) ===
 
 @derive(Copy)
@@ -1191,6 +1199,20 @@ pub struct CartLinesDiscountsGenerateRunInput { value: sf.Value }
 
 /// Reads the input of `cartLinesDiscountsGenerateRun`.
 pub fn CartLinesDiscountsGenerateRunInput.load() -> CartLinesDiscountsGenerateRunInput needs { sf.Host } { CartLinesDiscountsGenerateRunInput { value: sf.input() } }
+
+/// For tests: the input that `json` holds.
+pub fn CartLinesDiscountsGenerateRunInput.parse(json: str) -> CartLinesDiscountsGenerateRunInput needs { sf.Host, sf.FakeControl } {
+    sf.Host.Fake.set_input(json)
+    CartLinesDiscountsGenerateRunInput.load()
+}
+
+/// For tests: an input that the query could return. A failing property prints it.
+pub fn CartLinesDiscountsGenerateRunInput.random(mut t: std.Tape) -> CartLinesDiscountsGenerateRunInput needs { sf.Host, sf.FakeControl } {
+    let ids = 0u64
+    let json = CartLinesDiscountsGenerateRunInput.random_json(mut t, mut ids)
+    t.show("input", json)
+    CartLinesDiscountsGenerateRunInput.parse(json)
+}
 
 @derive(Copy)
 pub struct CartLinesDiscountsGenerateRunInputCart { value: sf.Value }
@@ -1214,14 +1236,43 @@ pub fn CartLinesDiscountsGenerateRunInputCartLinesItemCostSubtotalAmount.amount(
     v0.to_str()
 }
 
+/// For tests: the JSON of a random `CartLinesDiscountsGenerateRunInputCartLinesItemCostSubtotalAmount`.
+pub fn CartLinesDiscountsGenerateRunInputCartLinesItemCostSubtotalAmount.random_json(mut t: std.Tape, mut ids: u64) -> str {
+    let out = "{"
+    out.push("\"amount\":")
+    out.push(sf.random.decimal(mut t))
+    out.push("}")
+    out
+}
+
 pub fn CartLinesDiscountsGenerateRunInputCartLinesItemCost.subtotal_amount(input: CartLinesDiscountsGenerateRunInputCartLinesItemCost) -> CartLinesDiscountsGenerateRunInputCartLinesItemCostSubtotalAmount needs { sf.Host } {
     let v0 = input.value.get("subtotalAmount")
     CartLinesDiscountsGenerateRunInputCartLinesItemCostSubtotalAmount { value: v0 }
 }
 
+/// For tests: the JSON of a random `CartLinesDiscountsGenerateRunInputCartLinesItemCost`.
+pub fn CartLinesDiscountsGenerateRunInputCartLinesItemCost.random_json(mut t: std.Tape, mut ids: u64) -> str {
+    let out = "{"
+    out.push("\"subtotalAmount\":")
+    out.push(CartLinesDiscountsGenerateRunInputCartLinesItemCostSubtotalAmount.random_json(mut t, mut ids))
+    out.push("}")
+    out
+}
+
 pub fn CartLinesDiscountsGenerateRunInputCartLinesItem.cost(input: CartLinesDiscountsGenerateRunInputCartLinesItem) -> CartLinesDiscountsGenerateRunInputCartLinesItemCost needs { sf.Host } {
     let v0 = input.value.get("cost")
     CartLinesDiscountsGenerateRunInputCartLinesItemCost { value: v0 }
+}
+
+/// For tests: the JSON of a random `CartLinesDiscountsGenerateRunInputCartLinesItem`.
+pub fn CartLinesDiscountsGenerateRunInputCartLinesItem.random_json(mut t: std.Tape, mut ids: u64) -> str {
+    let out = "{"
+    out.push("\"id\":")
+    out.push(sf.random.id(mut ids))
+    out.push(",\"cost\":")
+    out.push(CartLinesDiscountsGenerateRunInputCartLinesItemCost.random_json(mut t, mut ids))
+    out.push("}")
+    out
 }
 
 pub fn CartLinesDiscountsGenerateRunInputCart.lines(input: CartLinesDiscountsGenerateRunInputCart) -> Vec<CartLinesDiscountsGenerateRunInputCartLinesItem> needs { sf.Host } {
@@ -1235,7 +1286,30 @@ pub fn CartLinesDiscountsGenerateRunInputCart.lines(input: CartLinesDiscountsGen
     out0
 }
 
+/// For tests: the JSON of a random `CartLinesDiscountsGenerateRunInputCart`.
+pub fn CartLinesDiscountsGenerateRunInputCart.random_json(mut t: std.Tape, mut ids: u64) -> str {
+    let out = "{"
+    out.push("\"lines\":")
+    out.push("[")
+    for i0 in 0u64..sf.random.list_len(mut t) {
+        if i0 > 0 { out.push(",") }
+        out.push(CartLinesDiscountsGenerateRunInputCartLinesItem.random_json(mut t, mut ids))
+    }
+    out.push("]")
+    out.push("}")
+    out
+}
+
 pub fn CartLinesDiscountsGenerateRunInput.cart(input: CartLinesDiscountsGenerateRunInput) -> CartLinesDiscountsGenerateRunInputCart needs { sf.Host } {
     let v0 = input.value.get("cart")
     CartLinesDiscountsGenerateRunInputCart { value: v0 }
+}
+
+/// For tests: the JSON of a random `CartLinesDiscountsGenerateRunInput`.
+pub fn CartLinesDiscountsGenerateRunInput.random_json(mut t: std.Tape, mut ids: u64) -> str {
+    let out = "{"
+    out.push("\"cart\":")
+    out.push(CartLinesDiscountsGenerateRunInputCart.random_json(mut t, mut ids))
+    out.push("}")
+    out
 }

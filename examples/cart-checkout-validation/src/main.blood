@@ -1,21 +1,18 @@
 /// Refuses a cart that holds more than one of any item.
 namespace cart_validation
 
-@export("cart_validations_generate_run")
-pub fn cart_validations_generate_run() needs { sf.Host } {
-    let input = cart_validation.schema.CartValidationsGenerateRunInput.load()
-    let errors: Vec<cart_validation.schema.ValidationError> = []
+pub fn cart_validations_generate_run(
+    input: CartValidationsGenerateRunInput,
+) -> CartValidationsGenerateRunResult needs { sf.Host } {
+    let errors: Vec<ValidationError> = []
     for line in input.cart().lines() {
         if line.quantity() > 1 {
-            errors.push(cart_validation.schema.ValidationError {
+            errors.push(ValidationError {
                 message: "Not possible to order more than one of each"
                 target: "$$.cart"
             })
             break
         }
     }
-    let result = cart_validation.schema.CartValidationsGenerateRunResult {
-        operations: [.ValidationAdd { value: cart_validation.schema.ValidationAddOperation { errors } }]
-    }
-    result.write()
+    CartValidationsGenerateRunResult { operations: [.ValidationAdd { value: ValidationAddOperation { errors } }] }
 }

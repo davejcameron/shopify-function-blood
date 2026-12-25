@@ -10,9 +10,9 @@ const TIERS: [Tier; 3] = [
     Tier { threshold: 100.0, discount: 10 },
 ]
 
-@export("cart_lines_discounts_generate_run")
-pub fn cart_lines_discounts_generate_run() needs { sf.Host } {
-    let input = CartLinesDiscountsGenerateRunInput.load()
+pub fn cart_lines_discounts_generate_run(
+    input: CartLinesDiscountsGenerateRunInput,
+) -> CartLinesDiscountsGenerateRunResult needs { sf.Host } {
     let operations: Vec<CartOperation> = []
 
     for line in input.cart().lines() {
@@ -22,7 +22,7 @@ pub fn cart_lines_discounts_generate_run() needs { sf.Host } {
         }
     }
 
-    CartLinesDiscountsGenerateRunResult { operations }.write()
+    CartLinesDiscountsGenerateRunResult { operations }
 }
 
 /// The highest tier the subtotal reaches.
