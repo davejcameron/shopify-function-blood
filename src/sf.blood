@@ -1,0 +1,108 @@
+/// Shopify Functions SDK: reads the function's input and writes its output.
+/// Code from `shopify-function-codegen --language blood` calls this namespace.
+namespace sf
+
+/// The `shopify_function_v2` host calls. A `[u8]` crosses as `(ptr, len)`.
+pub extern service Host {
+    fn input_get() -> u64 = "sf_input_get"
+    fn val_len(v: u64) -> u32 = "sf_input_get_val_len"
+    fn read_str(src: u32, mut out: [u8]) = "sf_input_read_utf8_str"
+    fn prop(v: u64, name: [u8]) -> u64 = "sf_input_get_obj_prop"
+    fn at(v: u64, index: u32) -> u64 = "sf_input_get_at_index"
+    fn key_at(v: u64, index: u32) -> u64 = "sf_input_get_obj_key_at_index"
+    fn put_bool(b: u32) -> i32 = "sf_output_new_bool"
+    fn put_null() -> i32 = "sf_output_new_null"
+    fn put_i32(n: i32) -> i32 = "sf_output_new_i32"
+    fn put_f64(n: f64) -> i32 = "sf_output_new_f64"
+    fn put_str(s: [u8]) -> i32 = "sf_output_new_utf8_str"
+    fn begin_object(len: u32) -> i32 = "sf_output_new_object"
+    fn end_object() -> i32 = "sf_output_finish_object"
+    fn begin_array(len: u32) -> i32 = "sf_output_new_array"
+    fn end_array() -> i32 = "sf_output_finish_array"
+    fn log_str(s: [u8]) = "sf_log_new_utf8_str"
+}
+
+/// What a [[Value]] holds.
+@derive(Copy, Eq)
+pub enum Kind { Null, Bool, Number, Str, Object, Array, Error }
+
+/// One NaN-boxed input value: a number, or a tag, a length and an address in the host's memory.
+@derive(Copy)
+pub struct Value { bits: u64 }
+
+const NAN_BITS: u64 = 0x7ffc_0000_0000_0000
+
+/// The root of the function's input.
+pub fn input() -> Value needs { sf.Host } { Value { bits: sf.Host.input_get() } }
+
+pub fn Value.kind(v: Value) -> Kind {
+    if (v.bits & NAN_BITS) != NAN_BITS { return Kind.Number }
+    match (v.bits >> 46) & 15 {
+        0 => Kind.Null,
+        1 => Kind.Bool,
+        2 => Kind.Number,
+        3 => Kind.Str,
+        4 => Kind.Object,
+        5 => Kind.Array,
+        _ => Kind.Error,
+    }
+}
+
+pub fn Value.is_null(v: Value) -> bool { v.kind() == Kind.Null }
+
+/// The property `name` of an object. A missing property is null.
+pub fn Value.get(v: Value, name: str) -> Value needs { sf.Host } {
+    Value { bits: sf.Host.prop(v.bits, name) }
+}
+
+/// The elements of an array, or none when `v` isn't one.
+pub fn Value.items(v: Value) -> Vec<Value> needs { sf.Host } {
+    if v.kind() != Kind.Array { return [] }
+    let n = sf.Host.val_len(v.bits)
+    let out: Vec<Value> = std.Vec.with_capacity(n.to_u64())
+    for i in 0u32..n { out.push(Value { bits: sf.Host.at(v.bits, i) }) }
+    out
+}
+
+/// The text of a string. Traps when `v` isn't a string.
+pub fn Value.to_str(v: Value) -> str needs { sf.Host } {
+    assert v.kind() == Kind.Str
+    let out = std.Vec.zeroed_u8(sf.Host.val_len(v.bits).to_u64())
+    sf.Host.read_str((v.bits & 0xffff_ffff).to_u32(), mut out)
+    std.bytes.to_str(out) ?? ""
+}
+
+/// The number in `v`. Traps when `v` isn't a number.
+pub fn Value.to_f64(v: Value) -> f64 {
+    assert v.kind() == Kind.Number
+    f64.from_bits(v.bits)
+}
+
+/// The number in `v`, without its fraction. Traps when `v` isn't a number.
+pub fn Value.to_i32(v: Value) -> i32 { v.to_f64().to_i32() }
+
+/// The boolean in `v`. Traps when `v` isn't one.
+pub fn Value.to_bool(v: Value) -> bool {
+    assert v.kind() == Kind.Bool
+    (v.bits & 1) == 1
+}
+
+/// Every write below traps when the host refuses it, such as a third value in a two-item array.
+fn check(status: i32) { assert status == 0 }
+
+pub fn write_null() needs { sf.Host } { check(sf.Host.put_null()) }
+pub fn write_bool(b: bool) needs { sf.Host } { check(sf.Host.put_bool(if b { 1u32 } else { 0u32 })) }
+pub fn write_i32(n: i32) needs { sf.Host } { check(sf.Host.put_i32(n)) }
+pub fn write_f64(n: f64) needs { sf.Host } { check(sf.Host.put_f64(n)) }
+pub fn write_str(s: str) needs { sf.Host } { check(sf.Host.put_str(s)) }
+
+/// Starts an object with `len` fields: write each name, then its value, then call [[end_object]].
+pub fn begin_object(len: u32) needs { sf.Host } { check(sf.Host.begin_object(len)) }
+pub fn end_object() needs { sf.Host } { check(sf.Host.end_object()) }
+
+/// Starts an array of `len` items: write each one, then call [[end_array]].
+pub fn begin_array(len: u64) needs { sf.Host } { check(sf.Host.begin_array(len.to_u32())) }
+pub fn end_array() needs { sf.Host } { check(sf.Host.end_array()) }
+
+/// Adds a line to the function's log. Shopify keeps the first 1 kB.
+pub fn log(s: str) needs { sf.Host } { sf.Host.log_str(s) }

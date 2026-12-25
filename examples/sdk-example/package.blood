@@ -1,0 +1,8 @@
+Package {
+    name: "sdk-example"
+    src: "src"
+    deps: [Dep { name: "sf", allow_ffi: true }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["target_a", "target_b"] }
+}

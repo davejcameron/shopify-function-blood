@@ -1,0 +1,8 @@
+Package {
+    name: "cart-checkout-validation"
+    src: "src"
+    deps: [Dep { name: "sf", allow_ffi: true }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["cart_validations_generate_run"] }
+}

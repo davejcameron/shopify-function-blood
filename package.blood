@@ -1,0 +1,11 @@
+/// Shopify Functions SDK for Blood, over the `shopify_function_v2` Wasm ABI.
+Package {
+    name: "sf"
+    src: "src"
+    caps: []
+    test_caps: []
+    ffi: Ffi {
+        symbols: ["sf_*"]
+        common: Link { c_sources: ["imports.c"] }
+    }
+}
